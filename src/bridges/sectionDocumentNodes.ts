@@ -210,6 +210,14 @@ export function changedSections(tr: any): Map<string, { title: boolean; body: bo
     map.forEach((_oldStart: number, _oldEnd: number, newStart: number, newEnd: number) => {
       ranges.push([rest.map(newStart, -1), rest.map(newEnd, 1)]);
     });
+    // A mark step (Bold, Italic… from the bar or Cmd+B) maps no positions: its own range
+    // is what it changed. Without this a formatting-only change was never saved.
+    const step = tr.steps[i];
+    if (step && typeof step.from === 'number' && typeof step.to === 'number' && step.getMap().ranges.length === 0) {
+      ranges.push([rest.map(step.from, 1), rest.map(step.to, -1)]);
+    } else if (step && typeof step.pos === 'number' && step.getMap().ranges.length === 0) {
+      ranges.push([rest.map(step.pos, 1), rest.map(step.pos, 1)]);
+    }
   });
   const charge = (pos: number) => {
     const at = Math.max(0, Math.min(pos, doc.content.size));
@@ -435,6 +443,30 @@ export function sectionHeadingLevel(depth: number): number {
 }
 
 /**
+ * A title's list marker (plans/list-headings-dividers.md): `# Text` / `## Text` / `### Text`
+ * → a heading of that level, `---` → a divider, else null. listSections.listMarker inlined
+ * (this file imports nothing: the phones' editor fork copies it); unit writing-list-markers
+ * keeps them identical. In the rich editor the title stays its editable source (`## Text`,
+ * so a save never loses the `#`s); the title's node view marks it `data-ik-marker` (heading
+ * or divider), draws a heading one level smaller per extra `#`, and the layout CSS never
+ * hides or runs in a marked title (writingDom writingRichLayoutCss).
+ */
+export function sectionTitleMarker(title: string | null | undefined): { kind: 'heading'; level: number } | { kind: 'divider' } | null {
+  if (!title) return null;
+  const first = String(title).split('\n')[0] ?? '';
+  if (/^\s*-{3,}\s*$/.test(first)) return { kind: 'divider' };
+  const m = /^\s*(#{1,3})[ \t]+(\S.*?)\s*$/.exec(first);
+  return m ? { kind: 'heading', level: (m[1] ?? '#').length } : null;
+}
+
+/** A section title's heading level: its depth's, one smaller per extra `#` of a heading item. */
+export function sectionTitleLevel(depth: number, title?: string | null): number {
+  const base = sectionHeadingLevel(depth);
+  const m = depth > 1 ? sectionTitleMarker(title) : null;
+  return m && m.kind === 'heading' ? Math.min(6, base + m.level - 1) : base;
+}
+
+/**
  * The extensions for the section document. Use with the app's normal StarterKit
  * (minus its Document) and pass `SectionDocument` as the document node.
  *
@@ -571,11 +603,12 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
       if (!domPort) return null as any;
       // The heading level follows the section's depth (H1 for the view's top item).
       return ({ node, getPos, editor }: any) => {
-        const levelNow = () => {
+        // A heading item (`## Text`) is one level smaller per extra `#`; its title stays its source.
+        const levelNow = (n: any) => {
           if (typeof getPos !== 'function' || !editor) return 2;
-          try { return sectionHeadingLevel(editor.state.doc.resolve(getPos()).depth); } catch { return 2; }
+          try { return sectionTitleLevel(editor.state.doc.resolve(getPos()).depth, n.textContent); } catch { return 2; }
         };
-        const level = levelNow();
+        const level = levelNow(node);
         const dom = domPort.createElement(`h${level}`);
         dom.className = 'ik-section__title';
         dom.setAttribute('data-ik-section-title', '');
@@ -583,6 +616,10 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
         const mark = (n: any) => {
           dom.classList.toggle('is-empty', n.content.size === 0);
           dom.classList.toggle(SCENE_TITLE_CLASS, !!n.attrs?.scene);
+          let marker: any = null;
+          try { marker = editor && typeof getPos === 'function' && editor.state.doc.resolve(getPos()).depth > 1 ? sectionTitleMarker(n.textContent) : null; } catch { marker = null; }
+          if (marker) dom.setAttribute('data-ik-marker', marker.kind);
+          else dom.removeAttribute('data-ik-marker');
         };
         mark(node);
         return {
@@ -590,7 +627,7 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
           contentDOM: dom,
           update: (next: any) => {
             if (next.type.name !== SECTION_TITLE_NODE) return false;
-            if (levelNow() !== level) return false; // moved to another depth: redraw
+            if (levelNow(next) !== level) return false; // another depth or `#` count: redraw
             mark(next);
             return true;
           },
