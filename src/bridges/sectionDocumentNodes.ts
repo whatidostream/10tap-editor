@@ -447,9 +447,10 @@ export function sectionHeadingLevel(depth: number): number {
  * → a heading of that level, `---` → a divider, else null. listSections.listMarker inlined
  * (this file imports nothing: the phones' editor fork copies it); unit writing-list-markers
  * keeps them identical. In the rich editor the title stays its editable source (`## Text`,
- * so a save never loses the `#`s); the title's node view marks it `data-ik-marker` (heading
- * or divider), draws a heading one level smaller per extra `#`, and the layout CSS never
- * hides or runs in a marked title (writingDom writingRichLayoutCss).
+ * so a save never loses the `#`s, which are drawn dimmed); the title's node view marks it
+ * `data-ik-marker` (heading or divider), draws a heading at its OWN level (`#` → H1, `##` →
+ * H2, `###` → H3, whatever its depth), and the layout CSS never hides or runs in a marked
+ * title (writingDom writingRichLayoutCss). The view's own item (depth 1) is never a marker.
  */
 export function sectionTitleMarker(title: string | null | undefined): { kind: 'heading'; level: number } | { kind: 'divider' } | null {
   if (!title) return null;
@@ -459,11 +460,20 @@ export function sectionTitleMarker(title: string | null | undefined): { kind: 'h
   return m ? { kind: 'heading', level: (m[1] ?? '#').length } : null;
 }
 
-/** A section title's heading level: its depth's, one smaller per extra `#` of a heading item. */
+/** How many leading characters of a heading title are its marker (`## ` → 3), else 0. */
+export function sectionTitleHashLength(title: string | null | undefined): number {
+  if (!title || sectionTitleMarker(title)?.kind !== 'heading') return 0;
+  const m = /^\s*#{1,3}[ \t]+/.exec(String(title));
+  return m ? m[0].length : 0;
+}
+
+/**
+ * A section title's heading level: a heading item's own (`#` → H1, `##` → H2, `###` → H3,
+ * absolute, whatever its depth), else its depth's. The view's own item (depth 1) is always H1.
+ */
 export function sectionTitleLevel(depth: number, title?: string | null): number {
-  const base = sectionHeadingLevel(depth);
   const m = depth > 1 ? sectionTitleMarker(title) : null;
-  return m && m.kind === 'heading' ? Math.min(6, base + m.level - 1) : base;
+  return m && m.kind === 'heading' ? Math.max(1, Math.min(6, m.level)) : sectionHeadingLevel(depth);
 }
 
 /**
@@ -603,7 +613,7 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
       if (!domPort) return null as any;
       // The heading level follows the section's depth (H1 for the view's top item).
       return ({ node, getPos, editor }: any) => {
-        // A heading item (`## Text`) is one level smaller per extra `#`; its title stays its source.
+        // A heading item (`## Text`) is drawn at its own level (H2); its title stays its source.
         const levelNow = (n: any) => {
           if (typeof getPos !== 'function' || !editor) return 2;
           try { return sectionTitleLevel(editor.state.doc.resolve(getPos()).depth, n.textContent); } catch { return 2; }
@@ -733,6 +743,35 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
     props: { decorations: (state: any) => addKey.getState(state) },
   })] : [];
 
+  // A heading item's `#`s (its title stays its source, `## Text`): drawn dimmed so the title
+  // reads as the heading it is. Rebuilt on loads, structure changes and title edits.
+  const hashKey = new PluginKey('ikSectionsHashes');
+  const hashDecorations = (doc: any): any => {
+    const decos: any[] = [];
+    for (const s of listSections(doc)) {
+      if (s.depth < 2) continue;
+      const title = s.node.firstChild;
+      if (!title || title.type.name !== SECTION_TITLE_NODE) continue;
+      const n = sectionTitleHashLength(title.textContent);
+      if (n > 0) decos.push(Decoration.inline(s.pos + 2, s.pos + 2 + n, { class: 'ik-section__hashes' }));
+    }
+    return DecorationSet.create(doc, decos);
+  };
+  const hashPlugins = Decoration && DecorationSet ? [new Plugin({
+    key: hashKey,
+    state: {
+      init: (_config: any, state: any) => hashDecorations(state.doc),
+      apply: (tr: any, old: any) => {
+        if (!tr.docChanged) return old;
+        if (tr.getMeta(LOAD_META) || tr.getMeta(STRUCTURE_META)) return hashDecorations(tr.doc);
+        let titles = false;
+        changedSections(tr).forEach((v) => { if (v.title) titles = true; });
+        return titles ? hashDecorations(tr.doc) : old.map(tr.mapping, tr.doc);
+      },
+    },
+    props: { decorations: (state: any) => hashKey.getState(state) },
+  })] : [];
+
   const key = new PluginKey('ikSections');
   const SectionBehaviour = Extension.create({
     name: 'ikSectionBehaviour',
@@ -779,6 +818,7 @@ export function createSectionExtensions(deps: SectionExtensionDeps, options: Sec
         }),
         ...parkedPlugins,
         ...addPlugins,
+        ...hashPlugins,
       ];
     },
   });
