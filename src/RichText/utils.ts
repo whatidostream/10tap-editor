@@ -62,17 +62,21 @@ export const getInjectedJSBeforeContentLoad = (editor: EditorBridge) => {
   ${
     editor.bridgeExtensions
       ? `
-      window.bridgeExtensionConfigMap = '${JSON.stringify(
-        editor.bridgeExtensions.reduce((acc, bridge) => {
-          return {
-            ...acc,
-            [bridge.name]: {
-              optionsConfig: bridge.config,
-              extendConfig: bridge.extendConfig,
-            },
-          };
-        }, {})
-      )}';
+      window.bridgeExtensionConfigMap = ${JSON.stringify(
+        // A JS string literal of the JSON: a config value may hold a quote or
+        // a backslash (translated labels: "can't", "d'outils").
+        JSON.stringify(
+          editor.bridgeExtensions.reduce((acc, bridge) => {
+            return {
+              ...acc,
+              [bridge.name]: {
+                optionsConfig: bridge.config,
+                extendConfig: bridge.extendConfig,
+              },
+            };
+          }, {})
+        )
+      )};
 
       window.whiteListBridgeExtensions = [${editor.bridgeExtensions
         .map((bridgeExtension) => `'${bridgeExtension.name}'`)
