@@ -7,6 +7,14 @@ const RELATIVE = /^(?:\/(?!\/)|[#?.])/;
 /** A bare email address such as `support@acme.com`. */
 const EMAIL = /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/;
 
+/**
+ * InfiniKan fork: an in-app reference — an item or attachment guid, with an
+ * optional file extension (`<guid>`, `<guid>.pdf`) — is kept as written, the
+ * same rule as InfiniKan's shared contentRefs GUID_WITH_EXT_RE.
+ */
+const IN_APP_REF =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[a-z0-9]{1,10})?$/i;
+
 const isHost = (candidate: string) =>
   candidate.includes('.') || candidate.toLowerCase() === 'localhost';
 
@@ -23,7 +31,12 @@ const hasScheme = (href: string) => {
  */
 export function normalizeHref(href: string, defaultProtocol = 'https'): string {
   const trimmed = href.trim();
-  if (!trimmed || RELATIVE.test(trimmed) || hasScheme(trimmed)) {
+  if (
+    !trimmed ||
+    RELATIVE.test(trimmed) ||
+    IN_APP_REF.test(trimmed) ||
+    hasScheme(trimmed)
+  ) {
     return trimmed;
   }
   if (EMAIL.test(trimmed)) return `mailto:${trimmed}`;
