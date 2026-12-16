@@ -12,6 +12,7 @@ import { UnderlineBridge } from './underline';
 import { TaskListBridge } from './tasklist';
 import { RadioListBridge } from './radioList';
 import { WritingBridge } from './writing';
+import { MermaidBridge } from './mermaid';
 import { LinkBridge } from './link';
 import { ColorBridge } from './color';
 import { HighlightBridge } from './highlight';
@@ -52,4 +53,5 @@ export const TenTapStartKit = [
   HorizontalRuleBridge,
   TextEditingBridge,
   WritingBridge,
+  MermaidBridge,
 ];

@@ -32,3 +32,4 @@ export { EditorHelper } from './RichText/EditorHelper';
 export { editorHtml } from './simpleWebEditor/build/editorHtml';
 export * from './bridges/section';
 export * from './bridges/writing';
+export * from './bridges/mermaid';
