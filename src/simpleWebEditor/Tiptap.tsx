@@ -1,22 +1,22 @@
 import React from 'react';
 import { EditorContent } from '@tiptap/react';
-import { useTenTap } from '../webEditorUtils';
+import { useTenTap } from '../web/useTenTap';
+import { boot } from '../web/runtime';
 import { TenTapStartKit } from '../bridges/StarterKit';
 import { SectionBridge } from '../bridges/section';
 
-let tenTapExtensions = [...TenTapStartKit, SectionBridge].filter(
-  (e) =>
-    !window.whiteListBridgeExtensions ||
-    window.whiteListBridgeExtensions.includes(e.name)
-);
+// InfiniKan: the section bridge (Writing view outline) rides along with the
+// starter kit; useTenTap loads only the bridges the native side whitelisted.
+const bridges = [...TenTapStartKit, SectionBridge];
 
 export default function Tiptap() {
-  const editor = useTenTap({ bridges: tenTapExtensions });
+  const editor = useTenTap({ bridges });
+  const { dynamicHeight } = boot().requireConfig();
 
   return (
     <EditorContent
       editor={editor}
-      className={window.dynamicHeight ? 'dynamic-height' : undefined}
+      className={dynamicHeight ? 'tentap-root dynamic-height' : 'tentap-root'}
     />
   );
 }

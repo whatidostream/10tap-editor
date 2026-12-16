@@ -1,3 +1,5 @@
+import { editorHtml as builtEditorHtml } from './simpleWebEditor/build/editorHtml';
+
 export * from './RichText';
 export { default as BridgeExtension } from './bridges/base';
 export * from './bridges/StarterKit';
@@ -12,7 +14,6 @@ export * from './bridges/bulletList';
 export * from './bridges/blockquote';
 export * from './bridges/listItem';
 export * from './bridges/code';
-export * from './bridges/codeBlock';
 export * from './bridges/dropcursor';
 export * from './bridges/underline';
 export * from './bridges/tasklist';
@@ -22,14 +23,31 @@ export * from './bridges/highlight';
 export * from './bridges/placeholder';
 export * from './bridges/core';
 export * from './bridges/image';
-export * from './bridges/table';
-export * from './bridges/horizontalRule';
-export * from './bridges/textEditing';
 export * from './types';
 export * from './utils';
 export { Images } from './assets';
-export { EditorHelper } from './RichText/EditorHelper';
-export { editorHtml } from './simpleWebEditor/build/editorHtml';
+export { EditorHelper, useRemoteEditorBridge } from './RichText/EditorHelper';
+export {
+  defaultColorKeyboardTheme,
+  darkColorKeyboardTheme,
+} from './RichText/Keyboard/keyboardTheme';
+export { TentapRpcTimeoutError, TentapUnsupportedError } from './shared/errors';
+export type {
+  BridgeContext,
+  RpcOptions,
+  SendOptions,
+} from './shared/contracts';
+export type { Capabilities, CapabilityName } from './shared/capabilities';
+// Re-declared here because tsc does not emit the generated module's
+// declaration file, which the published types could not resolve.
+/** The HTML of the built-in editor page. */
+export const editorHtml: string = builtEditorHtml;
+
+// InfiniKan bridges (Writing view outline, writing markdown, Mermaid diagrams).
 export * from './bridges/section';
 export * from './bridges/writing';
 export * from './bridges/mermaid';
+export * from './bridges/codeBlock';
+export * from './bridges/table';
+export * from './bridges/horizontalRule';
+export * from './bridges/textEditing';
