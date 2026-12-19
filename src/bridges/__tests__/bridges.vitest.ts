@@ -540,6 +540,41 @@ describe('ImageBridge resize (InfiniKan fork)', () => {
     expect(editor.state.doc.firstChild!.child(1).attrs.width).toBe(200);
   });
 
+  it('ends a resize, and commits the size, when the touch ends', () => {
+    const { editor } = createEditor(
+      '<p>Look <img src="a.png" alt="A" width="120"> here</p>',
+      { bridges: resizable }
+    );
+    const img = editor.view.dom.querySelector(
+      'img[src="a.png"]'
+    ) as HTMLElement;
+    // jsdom lays nothing out: the drawn size is the style the drag sets.
+    Object.defineProperty(img, 'offsetWidth', {
+      get: () => parseFloat(img.style.width) || 120,
+    });
+    Object.defineProperty(img, 'offsetHeight', {
+      get: () => parseFloat(img.style.height) || 90,
+    });
+    const handle = editor.view.dom.querySelector(
+      '[data-resize-handle="bottom-right"]'
+    )!;
+    const touch = (type: string, x: number, y: number, target: EventTarget) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }];
+      Object.defineProperty(event, 'touches', { value: touches });
+      target.dispatchEvent(event);
+    };
+    touch('touchstart', 200, 200, handle);
+    touch('touchmove', 140, 155, document);
+    expect(img.style.width).toBe('60px');
+    touch('touchend', 140, 155, document);
+    expect(editor.getHTML()).toContain('width="60"');
+    const container = editor.view.dom.querySelector(
+      '[data-resize-container]'
+    ) as HTMLElement;
+    expect(container.dataset.resizeState).toBe('false');
+  });
+
   it('styles the handles: hidden until the picture is selected', () => {
     expect(ImageBridge.extendCSS).toContain('[data-resize-handle]');
     expect(ImageBridge.extendCSS).toContain('touch-action: none');

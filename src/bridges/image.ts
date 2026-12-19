@@ -52,14 +52,49 @@ const placeCaretAfterInsertedImage = ({ tr, dispatch }: CommandProps) => {
   return true;
 };
 
+/**
+ * TipTap's resize handles (`resize: { enabled: true }`) start on touchstart and
+ * follow touchmove, but end, and commit the new size, only on mouseup, which a
+ * touch never sends (its touchstart is preventDefault-ed): on a phone the
+ * picture snapped back. A touch ending while a picture is being resized
+ * sends that mouseup. Installed once per page, by the first resizable picture
+ * drawn (inside the editor page: its own document).
+ */
+const touchEndsResize = new WeakSet<Document>();
+const endResizeOnTouchEnd = (doc: Document | undefined) => {
+  if (!doc || touchEndsResize.has(doc)) return;
+  touchEndsResize.add(doc);
+  const end = () => {
+    if (doc.querySelector("[data-resize-state='true']")) {
+      doc.dispatchEvent(
+        new (doc.defaultView ?? globalThis).MouseEvent('mouseup')
+      );
+    }
+  };
+  doc.addEventListener('touchend', end);
+  doc.addEventListener('touchcancel', end);
+};
+
+const imageExtension = Image.extend({
+  addNodeView() {
+    const nodeView = this.parent?.() ?? null;
+    if (!nodeView) return null;
+    const render: typeof nodeView = (props) => {
+      endResizeOnTouchEnd(props.view?.dom.ownerDocument);
+      return nodeView(props);
+    };
+    return render;
+  },
+}).configure({
+  allowBase64: true,
+});
+
 export const ImageBridge = new BridgeExtension<
   ImageEditorState,
   ImageEditorInstance,
   ImageMessage
 >({
-  tiptapExtension: Image.configure({
-    allowBase64: true,
-  }),
+  tiptapExtension: imageExtension,
   onBridgeMessage: (editor, message) => {
     if (message.type === ImageEditorActionType.SetImage) {
       editor
