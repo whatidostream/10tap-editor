@@ -2,6 +2,13 @@
 
 Releases before 1.1.0 are described on the [GitHub releases page](https://github.com/10play/10tap-editor/releases).
 
+## 1.1.1 (InfiniKan fork)
+
+### Added
+
+- `LinkBridge.configureExtension({ allowAnyScheme: true, blockedSchemes })`: links of any scheme (`bear://…`, `obsidian://…`) are kept, set and autolinked when typed or pasted, except the blocked schemes (default `javascript`, `data`, `vbscript`, `file`). Data, not a function, so it crosses the bridge, where TipTap's `isAllowedUri` cannot. Off by default. Relative links and in-app `<guid>` / `<guid>.<ext>` references stay as written.
+- Resize handles for pictures: `ImageBridge.configureExtension({ resize: { enabled: true, ... } })` (TipTap's own option) now has styles: corner handles big enough for a finger, shown on a selected picture, and `touch-action: none` so dragging one resizes instead of scrolling.
+
 ## 1.1.0 (unreleased)
 
 A rewrite of the editor core with a backwards-compatible public API, fixes for every open bug report, and the return of custom keyboards. Upgrade notes are in the [1.1 migration guide](https://10play.github.io/10tap-editor/docs/migrations/v1.1).
