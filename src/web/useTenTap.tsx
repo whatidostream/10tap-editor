@@ -21,6 +21,7 @@ import {
 } from './revealSelection';
 import { boot, type WebRuntime } from './runtime';
 import { holdScrollOnKeyboardClose } from './scrollHold';
+import { pinDocumentScroll } from './pinDocumentScroll';
 import { createStatePublisher, type StatePublisher } from './statePublisher';
 import {
   DYNAMIC_HEIGHT_CSS,
@@ -221,6 +222,7 @@ export const useTenTap = (options?: UseTenTapArgs): Editor | null => {
     const stopRevealingOnLoad = revealSelectionOnImageLoad(editor.view);
     const stopRevealingOnShrink = revealSelectionOnViewportShrink(editor.view);
     const stopHoldingScroll = holdScrollOnKeyboardClose(editor.view);
+    const stopPinningDocument = pinDocumentScroll(editor.view);
     const stopKeepingSelection = keepSelectionThroughCollapse(editor.view);
     const stopKeepingMarks = keepStoredMarksOffRecomposition(editor.view);
     return () => {
@@ -229,6 +231,7 @@ export const useTenTap = (options?: UseTenTapArgs): Editor | null => {
       stopRevealingOnLoad();
       stopRevealingOnShrink();
       stopHoldingScroll();
+      stopPinningDocument();
       stopKeepingSelection();
       stopKeepingMarks();
     };

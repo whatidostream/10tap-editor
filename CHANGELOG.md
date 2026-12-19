@@ -11,6 +11,9 @@ Releases before 1.1.0 are described on the [GitHub releases page](https://github
 
 ### Fixed
 
+- The page itself never stays scrolled while the editor scrolls in its own container (`pinDocumentScroll`): a document left scrolled (a scroll into view while a diagram measured off-screen, a host letting the WebView scroll) hid the top of the text, which a drag could not bring back.
+- A Mermaid diagram scrolls sideways only: `overflow-x: auto` alone made it a vertical scroller of its own, taking vertical swipes on the chart from the editor.
+- A tap on a Mermaid diagram whose source is open hides the source again (its Done button may be scrolled out of sight on a phone).
 - A picture resized with a finger kept its new size only until the touch ended: TipTap's resize handles commit on `mouseup`, which a touch never sends. A touch ending (or cancelled) during a resize now commits it.
 
 ## 1.1.0 (unreleased)

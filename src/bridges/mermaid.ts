@@ -71,10 +71,13 @@ const build = (
 
 export const MermaidBridge = new BridgeExtension<{}, {}, any>({
   tiptapExtension: build(),
-  // On a phone there is no hover: the Edit / Done button always shows.
+  // On a phone there is no hover: the Edit / Done button always shows. A wide
+  // diagram scrolls sideways; never up and down (overflow-x alone makes the
+  // other axis auto too: the drawing became a vertical scroller of its own,
+  // which took a vertical swipe on the chart from the editor's scroll).
   extendCSS: `${MERMAID_CODE_BLOCK_CSS}
 .ik-mermaid-block__bar button { opacity: 1; font-size: 13px; padding: 3px 10px; }
-.ik-mermaid-block__drawing { overflow-x: auto; }
+.ik-mermaid-block__drawing { overflow-x: auto; overflow-y: hidden; }
 `,
 });
 

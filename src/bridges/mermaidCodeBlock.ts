@@ -16,7 +16,8 @@
  *   │        (the diagram)            │   caret arriving in the block) shows the
  *   └─────────────────────────────────┘   source under it, editable as any code
  *   ```mermaid … ```  (hidden)            block; the diagram follows the typing.
- *                                         Done hides it and puts the caret after.
+ *                                         Done (or a click on the diagram again)
+ *                                         hides it and puts the caret after.
  *
  * A diagram Mermaid can't read shows its source, open, under a short note.
  *
@@ -149,10 +150,13 @@ class MermaidBlockView {
     this.drawing = d.createElement('div');
     this.drawing.className = 'ik-mermaid-block__drawing';
     this.drawing.setAttribute('contenteditable', 'false');
+    // A tap (click) on the drawing shows the source, and hides it again: on a phone the
+    // Done button may be scrolled out of sight with the top of a tall diagram.
     this.drawing.addEventListener('mousedown', (e: any) => {
       if (!this.view.editable || this.failed) return;
       e.preventDefault();
-      this.open(true);
+      if (this.editing) this.close(true);
+      else this.open(true);
     });
 
     this.source = d.createElement('pre');
