@@ -384,6 +384,168 @@ describe('LinkBridge (web)', () => {
   });
 });
 
+describe('LinkBridge allowAnyScheme (InfiniKan fork)', () => {
+  const anyScheme = (config: Record<string, unknown> = {}) =>
+    TenTapStartKit.map((bridge) =>
+      bridge === LinkBridge
+        ? LinkBridge.configureExtension({ allowAnyScheme: true, ...config })
+        : bridge
+    );
+  const type = (editor: Editor, text: string) => {
+    for (const ch of text) {
+      editor.view.dispatch(editor.state.tr.insertText(ch));
+    }
+  };
+  const BEAR = 'bear://x-callback-url/open-note?id=1';
+  /** jsdom has no ClipboardEvent, which EditorView.pasteText builds. */
+  const paste = (editor: Editor, text: string) => {
+    const g = globalThis as { ClipboardEvent?: unknown };
+    g.ClipboardEvent ??= class extends Event {
+      clipboardData = null;
+    };
+    editor.view.pasteText(text);
+  };
+  const GUID = '0b5f2c1e-1234-4abc-9def-0123456789ab';
+
+  it('is off by default: unknown schemes are dropped and not autolinked', () => {
+    const { editor } = createEditor(`<p><a href="${BEAR}">n</a></p>`);
+    expect(editor.getHTML()).not.toContain('bear://');
+    editor.commands.setContent('<p></p>');
+    editor.commands.focus('end');
+    type(editor, `${BEAR} `);
+    expect(editor.getHTML()).not.toContain('<a');
+  });
+
+  it('keeps any scheme read from content, but never blocked ones', () => {
+    const { editor } = createEditor(
+      `<p><a href="${BEAR}">a</a> <a href="javascript:alert(1)">b</a> ` +
+        `<a href="java\tscript:alert(1)">c</a> <a href="${GUID}.pdf">d</a> ` +
+        `<a href="${GUID}">e</a></p>`,
+      { bridges: anyScheme() }
+    );
+    const html = editor.getHTML();
+    expect(html).toContain(`href="${BEAR}"`);
+    expect(html).not.toContain('javascript');
+    expect(html).not.toContain('script:');
+    expect(html).toContain(`href="${GUID}.pdf"`);
+    expect(html).toContain(`href="${GUID}"`);
+  });
+
+  it('autolinks a typed unknown scheme on the space after it', () => {
+    const { editor } = createEditor('<p></p>', { bridges: anyScheme() });
+    editor.commands.focus('end');
+    type(editor, `see ${BEAR}`);
+    expect(editor.getHTML()).not.toContain('<a');
+    type(editor, '. ');
+    expect(editor.getHTML()).toContain(`href="${BEAR}"`);
+    expect(editor.getHTML()).toContain('</a>. ');
+  });
+
+  it('does not autolink a typed blocked scheme', () => {
+    const { editor } = createEditor('<p></p>', { bridges: anyScheme() });
+    editor.commands.focus('end');
+    type(editor, 'javascript://alert(1) data://x file:///etc/passwd ');
+    expect(editor.getHTML()).not.toContain('<a');
+  });
+
+  it('honours a configured blockedSchemes list', () => {
+    const { editor } = createEditor('<p></p>', {
+      bridges: anyScheme({ blockedSchemes: ['bear'] }),
+    });
+    editor.commands.focus('end');
+    type(editor, `${BEAR} things:///show `);
+    expect(editor.getHTML()).not.toContain('href="bear:');
+    expect(editor.getHTML()).toContain('href="things:///show"');
+  });
+
+  it('links pasted app links, and a pasted app link over a selection', () => {
+    const { editor } = createEditor('<p>Hello</p>', { bridges: anyScheme() });
+    editor.commands.focus('end');
+    paste(editor, ` ${BEAR} and javascript://x`);
+    expect(editor.getHTML()).toContain(`href="${BEAR}"`);
+    expect(editor.getHTML()).not.toContain('href="javascript');
+
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    paste(editor, 'obsidian://open?vault=v');
+    expect(editor.getHTML()).toContain(
+      'href="obsidian://open?vault=v">Hello</a>'
+    );
+  });
+
+  it('sets typed links of any scheme, and refuses blocked ones', () => {
+    const { editor, dispatch } = createEditor('<p>Hello</p>', {
+      bridges: anyScheme(),
+    });
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    dispatch({ type: 'set-link', payload: BEAR });
+    expect(editor.getHTML()).toContain(`href="${BEAR}"`);
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    dispatch({ type: 'set-link', payload: GUID });
+    expect(editor.getHTML()).toContain(`href="${GUID}"`);
+    editor.commands.unsetAllMarks();
+    editor.commands.setContent('<p>Hello</p>');
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    dispatch({ type: 'set-link', payload: 'javascript:alert(1)' });
+    expect(editor.getHTML()).not.toContain('javascript');
+  });
+
+  it('still links web addresses through linkify', () => {
+    const { editor } = createEditor('<p></p>', { bridges: anyScheme() });
+    editor.commands.focus('end');
+    type(editor, 'https://example.com ');
+    expect(editor.getHTML()).toContain('href="https://example.com"');
+  });
+});
+
+describe('ImageBridge resize (InfiniKan fork)', () => {
+  const resizable = TenTapStartKit.map((bridge) =>
+    bridge === ImageBridge
+      ? ImageBridge.configureExtension({
+          allowBase64: true,
+          inline: true,
+          resize: {
+            enabled: true,
+            directions: [
+              'top-left',
+              'top-right',
+              'bottom-left',
+              'bottom-right',
+            ],
+            minWidth: 40,
+            minHeight: 20,
+            alwaysPreserveAspectRatio: true,
+          },
+        })
+      : bridge
+  );
+
+  it('draws corner handles and keeps a width through the round trip', () => {
+    const { editor } = createEditor(
+      '<p>Look <img src="a.png" alt="A" width="120"> here</p>',
+      { bridges: resizable }
+    );
+    const container = editor.view.dom.querySelector('[data-resize-container]');
+    expect(container).not.toBeNull();
+    expect(
+      Array.from(container!.querySelectorAll('[data-resize-handle]')).map(
+        (h) => (h as HTMLElement).dataset.resizeHandle
+      )
+    ).toEqual(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+    expect(editor.getHTML()).toContain('width="120"');
+
+    // What the handle's drag commits.
+    editor.commands.setNodeSelection(6);
+    editor.commands.updateAttributes('image', { width: 200, height: 100 });
+    expect(editor.getHTML()).toContain('width="200"');
+    expect(editor.state.doc.firstChild!.child(1).attrs.width).toBe(200);
+  });
+
+  it('styles the handles: hidden until the picture is selected', () => {
+    expect(ImageBridge.extendCSS).toContain('[data-resize-handle]');
+    expect(ImageBridge.extendCSS).toContain('touch-action: none');
+  });
+});
+
 describe('ImageBridge (web)', () => {
   const setImage = (content: string, position: number) => {
     const { editor, dispatch } = createEditor(content);

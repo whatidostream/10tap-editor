@@ -1,7 +1,14 @@
 import type { Editor } from '@tiptap/core';
-import Link from '@tiptap/extension-link';
+import Link, { type LinkOptions } from '@tiptap/extension-link';
 import BridgeExtension from './base';
 import { normalizeHref } from './normalizeHref';
+import {
+  anySchemeAllowed,
+  anySchemeAutolink,
+  anySchemePasteLink,
+  DEFAULT_BLOCKED_SCHEMES,
+  type AnySchemeLinkOptions,
+} from './anySchemeLink';
 
 type LinkEditorState = {
   isLinkActive: boolean;
@@ -36,17 +43,55 @@ const CONFIGURED_PROTOCOL = 'tentapConfiguredProtocol';
  * cannot tell a configured 'http' from that default, so `configure` also
  * records an explicit protocol under its own key.
  */
-const linkExtension = Link.configure({ openOnClick: false, autolink: true });
+const linkExtension = Link.extend<LinkOptions & AnySchemeLinkOptions>({
+  addOptions() {
+    return {
+      ...(this.parent?.() as LinkOptions),
+      allowAnyScheme: false,
+      blockedSchemes: DEFAULT_BLOCKED_SCHEMES,
+    };
+  },
+  addProseMirrorPlugins() {
+    const plugins = this.parent?.() ?? [];
+    if (!this.options.allowAnyScheme) return plugins;
+    const options = {
+      type: this.type,
+      isAllowed: (url: string) =>
+        this.options.isAllowedUri(url, {
+          defaultValidate: anySchemeAllowed(this.options.blockedSchemes),
+          protocols: this.options.protocols,
+          defaultProtocol: this.options.defaultProtocol,
+        }),
+      shouldAutoLink: (url: string) => this.options.shouldAutoLink(url),
+    };
+    return [
+      ...plugins,
+      ...(this.options.autolink ? [anySchemeAutolink(options)] : []),
+      ...(this.options.linkOnPaste
+        ? [anySchemePasteLink(this.editor, options)]
+        : []),
+    ];
+  },
+}).configure({ openOnClick: false, autolink: true });
 const configureLink = linkExtension.configure.bind(linkExtension);
-linkExtension.configure = (options = {}) =>
-  configureLink(
-    typeof options.defaultProtocol === 'string'
-      ? Object.assign(
-          { [CONFIGURED_PROTOCOL]: options.defaultProtocol },
-          options
-        )
-      : options
-  );
+/**
+ * `allowAnyScheme` (data, so it crosses the bridge) stands for an
+ * `isAllowedUri` that refuses only `blockedSchemes`: see anySchemeLink.ts.
+ */
+linkExtension.configure = (options = {}) => {
+  const extra: Record<string, unknown> = {};
+  if (typeof options.defaultProtocol === 'string') {
+    extra[CONFIGURED_PROTOCOL] = options.defaultProtocol;
+  }
+  if (options.allowAnyScheme === true && !options.isAllowedUri) {
+    extra.isAllowedUri = anySchemeAllowed(
+      Array.isArray(options.blockedSchemes)
+        ? options.blockedSchemes
+        : DEFAULT_BLOCKED_SCHEMES
+    );
+  }
+  return configureLink(Object.assign(extra, options));
+};
 
 /** The `defaultProtocol` configured with `LinkBridge.configureExtension`. */
 const configuredProtocolOf = (editor: Editor): string | undefined => {
