@@ -81,7 +81,11 @@ export const ImageBridge = new BridgeExtension<
   }),
   extendEditorState: () => ({}),
   // The separator rule keeps user `img` styles off ProseMirror's hidden
-  // cursor helper after inline images (#291).
+  // cursor helper after inline images (#291). The `[data-resize-*]` rules
+  // style TipTap's resize handles (`configureExtension({ resize: { enabled:
+  // true } })`, plain data, so it crosses the bridge): shown on a selected
+  // picture or while it is being resized, big enough for a finger, and
+  // `touch-action: none` so dragging one resizes instead of scrolling.
   extendCSS: `
   img {
     height: auto;
@@ -90,6 +94,54 @@ export const ImageBridge = new BridgeExtension<
 
   img.ProseMirror-selectednode {
     outline: 3px solid #68cef8;
+  }
+
+  [data-resize-container].ProseMirror-selectednode img {
+    outline: 3px solid #68cef8;
+  }
+
+  [data-resize-container][data-node='image'],
+  [data-resize-container][data-node='image'] [data-resize-wrapper] {
+    max-width: 100%;
+  }
+
+  [data-resize-handle] {
+    display: none;
+    z-index: 2;
+    box-sizing: border-box;
+    touch-action: none;
+  }
+
+  .ProseMirror-selectednode [data-resize-handle],
+  [data-resize-state='true'] [data-resize-handle] {
+    display: block;
+  }
+
+  [data-resize-handle='top-left'],
+  [data-resize-handle='top-right'],
+  [data-resize-handle='bottom-left'],
+  [data-resize-handle='bottom-right'] {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #68cef8;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  }
+
+  [data-resize-handle='top-left'] { transform: translate(-40%, -40%); }
+  [data-resize-handle='top-right'] { transform: translate(40%, -40%); }
+  [data-resize-handle='bottom-left'] { transform: translate(-40%, 40%); }
+  [data-resize-handle='bottom-right'] { transform: translate(40%, 40%); }
+
+  [data-resize-handle='top'],
+  [data-resize-handle='bottom'] {
+    height: 10px;
+  }
+
+  [data-resize-handle='left'],
+  [data-resize-handle='right'] {
+    width: 10px;
   }
 
   img.ProseMirror-separator {
